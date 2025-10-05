@@ -1,0 +1,54 @@
+pipeline
+{
+    agent any
+    stages
+    {
+        stage('download')
+        {
+            steps
+            {
+                git 'https://github.com/harshithabodala/voting.git'
+            }
+        }
+        stage('build docker images')
+        {
+            steps
+            {
+                sh 'cd /var/lib/jenkins/workspace/endtoendproject/vote;docker build -t harshithabodala/votingapp .'
+                sh 'cd /var/lib/jenkins/workspace/endtoendproject/result;docker build -t harshithabodala/resultapp .'
+                sh 'cd /var/lib/jenkins/workspace/endtoendproject/worker;docker build -t harshithabodala/workerapp .'
+            }
+        }
+        stage('push docker images')
+        {
+            steps
+            {
+                sh 'docker push harshithabodala/votingapp'
+                sh 'docker push harshithabodala/resultapp'
+                sh 'docker push harshithabodala/workerapp'
+            }
+        }
+        stage('deploy to qa servers as containers ')
+        {
+            steps
+            {
+                sh 'ssh ubuntu@172.31.32.193 ansible-playbook project.yml -b'
+            }
+        }
+        stage('download and run selenium scripts')
+        {
+            steps
+            {
+                git 'https://github.com/harshithabodala/functionaltesting.git'
+                sh ' java -jar /var/lib/jenkins/workspace/endtoendproject/testing.jar'
+            }
+        }
+        stage('deploy into k8s cluster')
+        {
+            steps
+            {
+                sh 'ssh ec2-user@172.31.39.221 kubectl apply -f voting/k8s-specifications'
+            }
+        }
+    }
+}
